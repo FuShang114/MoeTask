@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LoopMemo - 智能任务助手</title>
+  <!-- 引入外部资源 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+
+  <!-- Tailwind 配置 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#6366F1',
+            secondary: '#8B5CF6',
+            accent: '#EC4899',
+            neutral: {
+              50: '#F8FAFC',
+              100: '#F1F5F9',
+              200: '#E2E8F0',
+              300: '#CBD5E1',
+              800: '#1E293B',
+              900: '#0F172A',
+            },
+          },
+          fontFamily: {
+            inter: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          boxShadow: {
+            'soft': '0 10px 25px -5px rgba(99, 102, 241, 0.1), 0 8px 10px -6px rgba(99, 102, 241, 0.05)',
+            'hover': '0 20px 25px -5px rgba(99, 102, 241, 0.15), 0 8px 10px -6px rgba(99, 102, 241, 0.1)',
+          }
+        },
+      }
+    }
+  </script>
+
+  <!-- 自定义样式 -->
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .text-shadow {
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .backdrop-blur-sm {
+        backdrop-filter: blur(8px);
+      }
+      .animate-float {
+        animation: float 6s ease-in-out infinite;
+      }
+      .animate-pulse-soft {
+        animation: pulse-soft 3s ease-in-out infinite;
+      }
+      .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+      }
+      .card-hover {
+        transition: all 0.3s ease;
+      }
+      .card-hover:hover {
+        transform: translateY(-5px);
+      }
+    }
+
+    @keyframes float {
+      0% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+      100% { transform: translateY(0px); }
+    }
+
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.8; }
+    }
+
+    .gradient-bg {
+      background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
+    }
+
+    .shadow-soft {
+      box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.1), 0 8px 10px -6px rgba(99, 102, 241, 0.05);
+    }
+
+    .shadow-hover {
+      box-shadow: 0 20px 25px -5px rgba(99, 102, 241, 0.15), 0 8px 10px -6px rgba(99, 102, 241, 0.1);
+    }
+  </style>
+</head>
+
+<body class="font-inter bg-neutral-50 text-neutral-800 min-h-screen flex flex-col">
+  <!-- 顶部导航栏 -->
+  <header class="gradient-bg text-white shadow-md sticky top-0 z-50">
+    <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center space-x-2">
+        <i class="fa fa-tasks text-2xl"></i>
+        <h1 class="text-xl md:text-2xl font-bold text-shadow">智能任务助手</h1>
+      </div>
+
+      <nav class="hidden md:flex items-center space-x-6">
+        <a href="#" class="hover:text-white/90 transition-colors flex items-center">
+          <i class="fa fa-home mr-1"></i> 首页
+        </a>
+        <a href="#" class="hover:text-white/90 transition-colors flex items-center">
+          <i class="fa fa-calendar mr-1"></i> 任务管理
+        </a>
+        <a href="#" class="hover:text-white/90 transition-colors flex items-center">
+          <i class="fa fa-bar-chart mr-1"></i> 目标管理
+        </a>
+        <a href="#" class="hover:text-white/90 transition-colors flex items-center">
+          <i class="fa fa-cloud-upload mr-1"></i> 文件上传
+        </a>
+      </nav>
+
+      <div class="flex items-center space-x-4">
+        <button class="bg-white/20 hover:bg-white/30 rounded-full px-3 py-1 transition-colors flex items-center">
+          <i class="fa fa-bell mr-1"></i>
+          <span class="hidden md:inline">通知</span>
+        </button>
+        <div class="relative">
+          <img src="https://picsum.photos/id/64/40/40" alt="用户头像" class="w-8 h-8 rounded-full border-2 border-white/50">
+        </div>
+        <button class="md:hidden text-white text-xl">
+          <i class="fa fa-bars"></i>
+        </button>
+        <button class="hidden md:block bg-white/20 hover:bg-white/30 rounded-lg px-3 py-1 transition-colors">
+          退出登录
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要内容区域 -->
+  <main class="flex-grow container mx-auto px-4 py-8 md:py-12">
+    <!-- 欢迎区域 -->
+    <section class="mb-8 md:mb-12">
+      <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+        <div>
+          <h2 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-neutral-800 mb-2">
+            早上好，<span class="text-primary">用户</span> 👋
+          </h2>
+          <p class="text-neutral-600 text-lg">
+            今天是 <span class="font-medium text-primary">2025年12月30日星期一</span>，你有 <span class="font-medium text-primary">8</span> 个待完成任务
+          </p>
+        </div>
+        <button class="gradient-bg text-white px-4 py-2 rounded-lg shadow-soft hover:shadow-hover transition-all mt-4 md:mt-0 flex items-center">
+          <i class="fa fa-plus mr-2"></i> 添加新任务
+        </button>
+      </div>
+
+      <!-- 任务统计卡片 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div class="bg-white rounded-xl shadow-soft p-6 card-hover">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-neutral-600 font-medium">待完成任务</h3>
+            <span class="bg-primary/10 text-primary rounded-full px-3 py-1 text-sm">进行中</span>
+          </div>
+          <p class="text-3xl font-bold text-neutral-800">8</p>
+          <div class="mt-4 flex items-center text-sm text-neutral-500">
+            <i class="fa fa-arrow-down text-green-500 mr-1"></i>
+            <span>较昨日减少 2 个</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-soft p-6 card-hover">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-neutral-600 font-medium">已完成任务</h3>
+            <span class="bg-green-500/10 text-green-500 rounded-full px-3 py-1 text-sm">已完成</span>
+          </div>
+          <p class="text-3xl font-bold text-neutral-800">12</p>
+          <div class="mt-4 flex items-center text-sm text-neutral-500">
+            <i class="fa fa-arrow-up text-green-500 mr-1"></i>
+            <span>较昨日增加 4 个</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-soft p-6 card-hover">
+          <div class="flex justify-between items-center mb-2">
+            <h3 class="text-neutral-600 font-medium">完成率</h3>
+            <span class="bg-secondary/10 text-secondary rounded-full px-3 py-1 text-sm">统计</span>
+          </div>
+          <p class="text-3xl font-bold text-neutral-800">60%</p>
+          <div class="mt-4 flex items-center text-sm text-neutral-500">
+            <i class="fa fa-arrow-up text-green-500 mr-1"></i>
+            <span>较昨日提升 5%</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 今日任务区域 -->
+    <section class="mb-12">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-xl md:text-2xl font-bold text-neutral-800 flex items-center">
+          <i class="fa fa-calendar-check-o text-primary mr-2"></i>
+          今日任务
+        </h3>
+        <div class="flex space-x-2">
+          <button class="bg-white border border-neutral-200 rounded-lg px-3 py-1 text-sm hover:bg-neutral-100 transition-colors">
+            <i class="fa fa-filter mr-1"></i> 筛选
+          </button>
+          <button class="bg-primary text-white rounded-lg px-3 py-1 text-sm hover:bg-primary/90 transition-colors">
+            查看全部
+          </button>
+        </div>
+      </div>
+
+      <!-- 任务列表 -->
+      <div class="bg-white rounded-xl shadow-soft p-4 md:p-6 overflow-hidden">
+        <div class="overflow-x-auto scrollbar-hide">
+          <div class="grid grid-cols-1 gap-3 max-h-[500px] overflow-y-auto scrollbar-hide pr-2">
+            <!-- 任务项 1 -->
+            <div class="task-item border border-neutral-200 rounded-lg p-4 flex items-center justify-between">
+              <div class="flex items-center">
+                <input type="checkbox" class="w-5 h-5 rounded border-neutral-300 text-primary focus:ring-primary mr-3">
+                <div>
+                  <p class="task-text font-medium">完成项目设计文档</p>
+                  <p class="text-sm text-neutral-500">截止时间: 今天 14:00 · 优先级: 高</p>
+                </div>
+              </div>
+              <div class="flex items-center space-x-2">
+                <button class="text-neutral-400 hover:text-primary transition-colors">
+                  <i class="fa fa-pencil"></i>
+                </button>
+                <button class="text-neutral-400 hover:text-red-500 transition-colors">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- 任务项 2 -->
+            <div class="task-item border border-neutral-200 rounded-lg p-4 flex items-center justify-between">
+              <div class="flex items-center">
+                <input type="checkbox" class="w-5 h-5 rounded border-neutral-300 text-primary focus:ring-primary mr-3">
+                <div>
+                  <p class="task-text font-medium">与客户沟通需求变更</p>
+                  <p class="text-sm text-neutral-500">截止时间: 今天 16:00 · 优先级: 中</p>
+                </div>
+              </div>
+              <div class="flex items-center space-x-2">
+                <button class="text-neutral-400 hover:text-primary transition-colors">
+                  <i class="fa fa-pencil"></i>
+                </button>
+                <button class="text-neutral-400 hover:text-red-500 transition-colors">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- 任务项 3 (已完成) -->
+            <div class="task-item completed border border-neutral-200 rounded-lg p-4 flex items-center justify-between">
+              <div class="flex items-center">
+                <input type="checkbox" checked class="w-5 h-5 rounded border-neutral-300 text-primary focus:ring-primary mr-3">
+                <div>
+                  <p class="task-text font-medium line-through text-neutral-500">整理会议纪要</p>
+                  <p class="text-sm text-neutral-500">截止时间: 今天 10:00 · 优先级: 低</p>
+                </div>
+              </div>
+              <div class="flex items-center space-x-2">
+                <button class="text-neutral-400 hover:text-primary transition-colors">
+                  <i class="fa fa-pencil"></i>
+                </button>
+                <button class="text-neutral-400 hover:text-red-500 transition-colors">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 查看更多按钮 -->
+        <button class="w-full mt-4 py-2 text-primary hover:text-secondary transition-colors flex justify-center items-center">
+          <span>查看更多任务</span>
+          <i class="fa fa-chevron-down ml-2"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- 任务统计图表 -->
+    <section class="mb-12">
+      <h3 class="text-xl md:text-2xl font-bold text-neutral-800 mb-6 flex items-center">
+        <i class="fa fa-line-chart text-primary mr-2"></i>
+        任务完成统计
+      </h3>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl shadow-soft p-6 card-hover">
+          <h4 class="text-lg font-medium text-neutral-700 mb-4">本周任务完成情况</h4>
+          <canvas id="weekly-chart" height="250"></canvas>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-soft p-6 card-hover">
+          <h4 class="text-lg font-medium text-neutral-700 mb-4">任务类型分布</h4>
+          <canvas id="category-chart" height="250"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="bg-neutral-800 text-white py-8">
+    <div class="container mx-auto px-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div>
+          <h4 class="text-lg font-bold mb-4 flex items-center">
+            <i class="fa fa-tasks mr-2"></i> 智能任务助手
+          </h4>
+          <p class="text-neutral-300 mb-4">
+            让任务管理更简单，让工作效率更高
+          </p>
+        </div>
+
+        <div>
+          <h4 class="text-lg font-bold mb-4">快速链接</h4>
+          <ul class="space-y-2">
+            <li><a href="#" class="text-neutral-300 hover:text-white transition-colors">首页</a></li>
+            <li><a href="#" class="text-neutral-300 hover:text-white transition-colors">任务管理</a></li>
+            <li><a href="#" class="text-neutral-300 hover:text-white transition-colors">统计分析</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="text-lg font-bold mb-4">联系我们</h4>
+          <ul class="space-y-2">
+            <li class="flex items-center text-neutral-300">
+              <i class="fa fa-envelope mr-2"></i> support@taskhelper.com
+            </li>
+            <li class="flex items-center text-neutral-300">
+              <i class="fa fa-phone mr-2"></i> 400-123-4567
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="border-t border-neutral-700 mt-8 pt-8 text-center text-neutral-400">
+        <p>© 2025 智能任务助手 版权所有</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Live2D虚拟助手容器 -->
+  <div id="live2d-container" class="animate-float fixed bottom-5 right-5 z-50 w-64 h-80 transition-all ease hover:scale-105 pointer-events-auto">
+    <div class="bg-white/90 backdrop-blur-sm rounded-xl shadow-lg h-full w-full flex flex-col overflow-hidden">
+      <div class="gradient-bg px-4 py-2 text-white flex justify-between items-center">
+        <span class="font-medium">智能助手</span>
+        <div class="flex space-x-2">
+          <button class="text-white/80 hover:text-white transition-colors">
+            <i class="fa fa-minus"></i>
+          </button>
+          <button class="text-white/80 hover:text-white transition-colors">
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+      </div>
+      <div class="flex-grow flex flex-col justify-center items-center p-4">
+        <img src="https://picsum.photos/id/237/200/200" alt="虚拟助手" class="rounded-full mb-4 animate-pulse-soft">
+        <div class="bg-neutral-100 rounded-lg p-3 max-w-full text-center">
+          <p class="text-neutral-700">你好！需要我帮你整理今天的任务吗？ 😊</p>
+        </div>
+      </div>
+      <div class="border-t border-neutral-200 p-3">
+        <div class="flex space-x-2">
+          <input type="text" placeholder="和我聊聊吧..." class="flex-grow px-3 py-2 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
+          <button class="gradient-bg text-white px-3 py-2 rounded-lg hover:opacity-90 transition-opacity">
+            <i class="fa fa-paper-plane"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript -->
+  <script>
+    // 设置当前日期
+    document.addEventListener('DOMContentLoaded', function() {
+      // 初始化图表
+      initCharts();
+
+      // 任务复选框交互
+      initTaskCheckboxes();
+    });
+
+    // 初始化图表
+    function initCharts() {
+      // 本周任务完成情况图表
+      const weeklyCtx = document.getElementById('weekly-chart').getContext('2d');
+      new Chart(weeklyCtx, {
+        type: 'line',
+        data: {
+          labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+          datasets: [{
+            label: '完成任务数',
+            data: [3, 5, 4, 6, 8, 7, 12],
+            borderColor: '#6366F1',
+            backgroundColor: 'rgba(99, 102, 241, 0.1)',
+            fill: true,
+            tension: 0.4
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: {
+              position: 'top',
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(0, 0, 0, 0.05)'
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              }
+            }
+          }
+        }
+      });
+
+      // 任务类型分布图表
+      const categoryCtx = document.getElementById('category-chart').getContext('2d');
+      new Chart(categoryCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['开发', '文档', '会议', '沟通', '测试'],
+          datasets: [{
+            data: [35, 20, 15, 25, 5],
+            backgroundColor: [
+              '#6366F1',
+              '#8B5CF6',
+              '#EC4899',
+              '#10B981',
+              '#F59E0B'
+            ],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: {
+              position: 'right',
+            }
+          },
+          cutout: '60%'
+        }
+      });
+    }
+
+    // 任务复选框交互
+    function initTaskCheckboxes() {
+      const checkboxes = document.querySelectorAll('.task-item input[type="checkbox"]');
+      checkboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+          const taskItem = this.closest('.task-item');
+          if (this.checked) {
+            taskItem.classList.add('completed');
+          } else {
+            taskItem.classList.remove('completed');
+          }
+        });
+      });
+    }
+  </script>
+</body>
+</html>
