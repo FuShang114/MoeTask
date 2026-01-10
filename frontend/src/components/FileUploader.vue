@@ -1,7 +1,13 @@
 <template>
   <div class="file-uploader">
     <div class="upload-area" @click="selectFile" @drop="handleDrop" @dragover="handleDragOver" @dragleave="handleDragLeave">
-      <input ref="fileInput" type="file" style="display: none;" @change="handleFileSelect">
+      <input
+        ref="fileInput"
+        type="file"
+        style="display: none;"
+        @change="handleFileSelect"
+        accept=".txt,.md,.markdown,.csv,.json,.pdf"
+      >
       <div v-if="!selectedFile" class="upload-placeholder">
         <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -46,6 +52,13 @@
     <div v-if="uploadMessage" class="upload-message" :class="{ 'message-success': uploadSuccess, 'message-error': !uploadSuccess }">
       {{ uploadMessage }}
     </div>
+
+    <div v-if="filePreview" class="file-preview">
+      <div class="file-preview-title">文件预览（前 {{ previewMaxChars }} 字符，{{ formatFileSize(Math.min(selectedFile.size, previewMaxSize)) }}）</div>
+      <div class="file-preview-content">
+        {{ filePreview }}
+      </div>
+    </div>
   </div>
 </template>
 
@@ -54,6 +67,13 @@ import axios from 'axios'
 
 export default {
   name: 'FileUploader',
+  props: {
+    // 可选：绑定到某个任务的上传，用于知识库场景
+    taskId: {
+      type: Number,
+      default: null
+    }
+  },
   data() {
     return {
       selectedFile: null,
@@ -64,7 +84,10 @@ export default {
       chunkSize: 1024 * 1024, // 1MB 分片大小
       fileIdentifier: null,
       totalChunks: 0,
-      fileHash: null
+      fileHash: null,
+      filePreview: '',
+      previewMaxSize: 256 * 1024, // 256KB 以内才预览
+      previewMaxChars: 4000 // 预览前 4000 字符，避免内容过长
     }
   },
   methods: {
@@ -74,7 +97,14 @@ export default {
     handleFileSelect(event) {
       const file = event.target.files[0]
       if (file) {
+        if (!this.validateFileType(file)) {
+          this.uploadMessage = '仅支持上传文本类文件（.txt/.md/.markdown/.csv/.json/.pdf）'
+          this.uploadSuccess = false
+          this.$refs.fileInput.value = ''
+          return
+        }
         this.selectedFile = file
+        this.generatePreviewIfSmall(file)
         this.calculateFileHash(file)
       }
     },
@@ -84,7 +114,13 @@ export default {
       this.handleDragLeave()
       const file = event.dataTransfer.files[0]
       if (file) {
+        if (!this.validateFileType(file)) {
+          this.uploadMessage = '仅支持上传文本类文件（.txt/.md/.markdown/.csv/.json/.pdf）'
+          this.uploadSuccess = false
+          return
+        }
         this.selectedFile = file
+        this.generatePreviewIfSmall(file)
         this.calculateFileHash(file)
       }
     },
@@ -106,6 +142,7 @@ export default {
       this.uploadMessage = ''
       this.fileIdentifier = null
       this.fileHash = null
+      this.filePreview = ''
       this.$refs.fileInput.value = ''
     },
     formatFileSize(bytes) {
@@ -126,6 +163,39 @@ export default {
         this.uploadMessage = '计算文件哈希失败'
         this.uploadSuccess = false
       }
+    },
+    validateFileType(file) {
+      const name = (file.name || '').toLowerCase()
+      const type = (file.type || '').toLowerCase()
+      const extAllowed = ['.txt', '.md', '.markdown', '.csv', '.json', '.pdf']
+      if (extAllowed.some(ext => name.endsWith(ext))) {
+        return true
+      }
+      if (type.startsWith('text/') || type === 'application/pdf') {
+        return true
+      }
+      return false
+    },
+    generatePreviewIfSmall(file) {
+      // 仅对较小的文本类文件做预览
+      if (file.size > this.previewMaxSize) {
+        this.filePreview = ''
+        return
+      }
+      const type = (file.type || '').toLowerCase()
+      const name = (file.name || '').toLowerCase()
+      const isTextLike = type.startsWith('text/') || type === 'application/json' ||
+        name.endsWith('.md') || name.endsWith('.markdown') || name.endsWith('.csv') || name.endsWith('.json') || name.endsWith('.txt')
+      if (!isTextLike) {
+        this.filePreview = ''
+        return
+      }
+      const reader = new FileReader()
+      reader.onload = e => {
+        const content = (e.target.result || '').toString()
+        this.filePreview = content.slice(0, this.previewMaxChars)
+      }
+      reader.readAsText(file, 'utf-8')
     },
     async checkDuplicate() {
       try {
@@ -190,14 +260,18 @@ export default {
       }
     },
     async initUpload() {
-      const response = await axios.post('http://localhost:8080/api/upload/init', null, {
-        params: {
+      const params = {
           fileName: this.selectedFile.name,
           fileSize: this.selectedFile.size,
           fileType: this.selectedFile.type,
           chunkSize: this.chunkSize,
           fileHash: this.fileHash
         }
+      if (this.taskId) {
+        params.taskId = this.taskId
+      }
+      const response = await axios.post('http://localhost:8080/api/upload/init', null, {
+        params
       })
       this.fileIdentifier = response.data.fileIdentifier
       this.totalChunks = response.data.totalChunks
@@ -395,5 +469,30 @@ export default {
 .message-error {
   background-color: #fee2e2;
   color: #991b1b;
+}
+
+.file-preview {
+  margin-top: 20px;
+  padding: 12px;
+  border-radius: 6px;
+  background-color: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  max-height: 260px;
+  overflow: auto;
+  text-align: left;
+}
+
+.file-preview-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 8px;
+}
+
+.file-preview-content {
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 13px;
+  color: #4b5563;
 }
 </style>

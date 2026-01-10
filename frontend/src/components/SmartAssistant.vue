@@ -29,6 +29,10 @@
           <button @click="sendMessage" class="send-button" :disabled="!userInput.trim() || isTyping">
             <i class="fa fa-paper-plane"></i>
           </button>
+          <button @click="openRagPanel" class="debug-button" title="RAG调试工具">
+            <i class="fa fa-search"></i>
+            <span class="debug-label">RAG</span>
+          </button>
         </div>
         <div v-if="isTyping" class="typing-indicator">
           <span>AI正在思考...</span>
@@ -46,6 +50,84 @@
       </div>
       <div class="blackboard-content">
         <div class="message">{{ blackboard.message }}</div>
+      </div>
+    </div>
+
+    <!-- RAG调试面板 -->
+    <div v-if="ragPanel.show" class="rag-panel" :class="{ active: ragPanel.active }">
+      <div class="rag-header">
+        <span>RAG调试工具</span>
+        <button @click="closeRagPanel" class="close-btn">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+      <div class="rag-content">
+        <div class="rag-tabs">
+          <button
+            :class="{ active: ragActiveTab === 'retrieve' }"
+            @click="ragActiveTab = 'retrieve'"
+            class="tab-btn"
+          >
+            检索测试
+          </button>
+          <button
+            :class="{ active: ragActiveTab === 'generate' }"
+            @click="ragActiveTab = 'generate'"
+            class="tab-btn"
+          >
+            生成测试
+          </button>
+        </div>
+
+        <div class="rag-input-section">
+          <div class="input-group">
+            <label>查询文本：</label>
+            <input
+              v-model="ragQuery"
+              type="text"
+              placeholder="输入要检索的问题..."
+              class="rag-input"
+            >
+          </div>
+          <div class="input-group">
+            <label>用户ID：</label>
+            <input
+              v-model="ragUserId"
+              type="number"
+              placeholder="用户ID"
+              class="rag-input small"
+            >
+          </div>
+          <div class="input-group">
+            <label>返回数量：</label>
+            <input
+              v-model="ragTopK"
+              type="number"
+              placeholder="Top-K"
+              class="rag-input small"
+              min="1"
+              max="20"
+            >
+          </div>
+          <button
+            @click="executeRagQuery"
+            class="rag-submit-btn"
+            :disabled="!ragQuery.trim() || isRagLoading"
+          >
+            {{ isRagLoading ? '检索中...' : '执行查询' }}
+          </button>
+        </div>
+
+        <div v-if="ragResult" class="rag-result">
+          <h4>查询结果：</h4>
+          <div class="result-content">
+            <pre>{{ JSON.stringify(ragResult, null, 2) }}</pre>
+          </div>
+        </div>
+
+        <div v-if="ragError" class="rag-error">
+          <p><strong>错误：</strong>{{ ragError }}</p>
+        </div>
       </div>
     </div>
   </div>
@@ -72,7 +154,19 @@ export default {
       live2dWidget: null,
       isInitialized: false,
       bubbleTimer: null,
-      characterRect: null
+      characterRect: null,
+      // RAG调试相关状态
+      ragPanel: {
+        show: false,
+        active: false
+      },
+      ragActiveTab: 'retrieve',
+      ragQuery: '',
+      ragUserId: 1,
+      ragTopK: 5,
+      ragResult: null,
+      ragError: null,
+      isRagLoading: false
     }
   },
   computed: {
@@ -114,14 +208,15 @@ export default {
         window.L2Dwidget.init({
           model: {
             jsonPath: 'https://cdn.jsdelivr.net/npm/live2d-widget-model-shizuku@1.0.5/assets/shizuku.model.json',
-            scale: 1
+            // 整体缩小模型尺寸
+            scale: 0.8
           },
           display: {
             position: 'left', // 放在左侧
-            width: 180,
-            height: 240,
+            width: 150,
+            height: 210,
             hOffset: 0,
-            vOffset: -40 // 向上偏移，为输入框留出空间
+            vOffset: -30 // 向上偏移，为输入框留出空间
           },
           mobile: {
             show: true,
@@ -173,8 +268,8 @@ export default {
 
           // 经验值：人物头部大约在高度的 30%〜35%，这里取 0.32 作为鼻子高度
           const noseY = rect.top + rect.height * 0.32
-          // 气泡基准点在人物右侧再偏上一些
-          const bubbleX = rect.right + 24
+          // 缩小模型后，气泡向右偏移可以稍微减小，避免过于远离人物
+          const bubbleX = rect.right + 16
           const bubbleY = noseY - 10
 
           const bubble = this.$refs.speechBubble
@@ -337,6 +432,48 @@ export default {
       }, 300)
     },
 
+    // RAG调试相关方法
+    openRagPanel() {
+      this.ragPanel.show = true
+      this.ragPanel.active = true
+      this.ragResult = null
+      this.ragError = null
+    },
+
+    closeRagPanel() {
+      this.ragPanel.active = false
+      setTimeout(() => {
+        this.ragPanel.show = false
+      }, 300)
+    },
+
+    async executeRagQuery() {
+      if (!this.ragQuery.trim()) return
+
+      this.isRagLoading = true
+      this.ragResult = null
+      this.ragError = null
+
+      try {
+        const endpoint = this.ragActiveTab === 'retrieve' ? '/api/rag/retrieve' : '/api/rag/generate'
+        const response = await axios.post(endpoint, {
+          query: this.ragQuery,
+          userId: parseInt(this.ragUserId),
+          topK: parseInt(this.ragTopK)
+        })
+
+        if (response.data.success) {
+          this.ragResult = response.data.data
+        } else {
+          this.ragError = response.data.error || '请求失败'
+        }
+      } catch (error) {
+        this.ragError = error.response?.data?.error || error.message || '网络请求失败'
+      } finally {
+        this.isRagLoading = false
+      }
+    },
+
     showRandomMessage() {
       const messages = [
         '有什么我可以帮助你的吗？',
@@ -360,8 +497,8 @@ export default {
       this.showBubbleMessage('正在思考中...', 0)
 
       try {
-        // 调用Agent API (端口5000)
-        const response = await axios.post('http://localhost:5000/api/chat', {
+        // 调用后端统一聊天接口（由 Java 后端通过 gRPC 转发到 Python Agent）
+        const response = await axios.post('/api/chat', {
           message: message
         }, {
           headers: {
@@ -425,16 +562,16 @@ export default {
 /* 主要容器 - 包含模型和输入框 */
 .assistant-container {
   position: relative;
-  width: 200px;
-  height: 400px; /* 包含人物和桌面区域 */
+  width: 170px;
+  height: 340px; /* 包含人物和桌面区域 */
   border: none;
   outline: none;
 }
 
 /* Live2D 区域 */
 .live2d-area {
-  width: 180px;
-  height: 240px;
+  width: 150px;
+  height: 210px;
   position: absolute;
   top: 0;
   left: 0;
@@ -550,6 +687,33 @@ export default {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* 调试/关闭等 FontAwesome 图标统一为深色，避免在浅色背景上看不见 */
+.input-container .debug-button i,
+.rag-panel .rag-header .close-btn i {
+  color: #111827;
+}
+
+.debug-button {
+  background: #f9fafb;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  color: #111827;
+}
+
+.debug-button:hover {
+  background: #e5e7eb;
+}
+
+.debug-label {
+  font-weight: 500;
 }
 
 .message-input {
@@ -739,6 +903,190 @@ export default {
 @keyframes helpGlow {
   0%, 100% { box-shadow: 0 0 10px rgba(99, 102, 241, 0.3); }
   50% { box-shadow: 0 0 20px rgba(99, 102, 241, 0.6); }
+}
+
+/* RAG调试面板样式 */
+.rag-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 90%;
+  max-width: 800px;
+  height: 80%;
+  max-height: 600px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  z-index: 10000;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.rag-panel.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.rag-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  border-bottom: 1px solid #e5e7eb;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border-radius: 12px 12px 0 0;
+}
+
+.rag-header .close-btn {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 50%;
+  transition: background-color 0.2s;
+}
+
+.rag-header .close-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.rag-content {
+  flex: 1;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.rag-tabs {
+  display: flex;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.tab-btn {
+  padding: 10px 20px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-weight: 500;
+  color: #6b7280;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.tab-btn.active {
+  color: #667eea;
+  border-bottom-color: #667eea;
+}
+
+.rag-input-section {
+  margin-bottom: 20px;
+}
+
+.input-group {
+  display: flex;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.input-group label {
+  min-width: 80px;
+  font-weight: 500;
+  color: #374151;
+  margin-right: 10px;
+}
+
+.rag-input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+
+.rag-input:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.rag-input.small {
+  max-width: 100px;
+}
+
+.rag-submit-btn {
+  padding: 12px 24px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.rag-submit-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.rag-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rag-result, .rag-error {
+  margin-top: 20px;
+  padding: 15px;
+  border-radius: 6px;
+}
+
+.rag-result {
+  background-color: #f0f9ff;
+  border: 1px solid #bae6fd;
+}
+
+.rag-result h4 {
+  margin: 0 0 10px 0;
+  color: #0369a1;
+}
+
+.result-content pre {
+  background: white;
+  padding: 10px;
+  border-radius: 4px;
+  overflow-x: auto;
+  font-size: 12px;
+  color: #374151;
+}
+
+.rag-error {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+}
+
+.debug-button {
+  margin-left: 8px;
+  padding: 8px 12px;
+  background: #f3f4f6;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  color: #6b7280;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.debug-button:hover {
+  background: #e5e7eb;
+  color: #374151;
 }
 
 /* 响应式设计 */

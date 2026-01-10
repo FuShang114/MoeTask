@@ -7,6 +7,7 @@ import GoalList from './components/GoalList.vue'
 import GoalTopology from './components/GoalTopology.vue'
 import DocumentEditor from './components/DocumentEditor.vue'
 import KnowledgeManager from './components/KnowledgeManager.vue'
+import SemanticModelManager from './components/SemanticModelManager.vue'
 import FileUploadPage from './components/FileUploadPage.vue'
 import Login from './components/Login.vue'
 import Register from './components/Register.vue'
@@ -22,6 +23,7 @@ const router = createRouter({
     { path: '/goals/:goalId/topology', component: GoalTopology, meta: { requiresAuth: true } },
     { path: '/document-editor', component: DocumentEditor, meta: { requiresAuth: true } },
     { path: '/knowledge', component: KnowledgeManager, meta: { requiresAuth: true } },
+    { path: '/semantic-models', component: SemanticModelManager, meta: { requiresAuth: true } },
     { path: '/upload', component: FileUploadPage, meta: { requiresAuth: true } },
   ]
 })

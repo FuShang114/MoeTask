@@ -8,6 +8,7 @@
           <router-link to="/" class="nav-link">Tasks</router-link>
           <router-link to="/goals" class="nav-link">Goals</router-link>
           <router-link to="/knowledge" class="nav-link">知识库</router-link>
+          <router-link to="/semantic-models" class="nav-link">语义模型</router-link>
           <router-link to="/upload" class="nav-link">Upload</router-link>
           <button @click="logout" class="logout-btn">Logout</button>
         </div>

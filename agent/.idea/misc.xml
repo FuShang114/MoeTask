@@ -3,5 +3,5 @@
   <component name="Black">
     <option name="sdkName" value="transformer" />
   </component>
-  <component name="ProjectRootManager" version="2" project-jdk-name="transformer" project-jdk-type="Python SDK" />
+  <component name="ProjectRootManager" version="2" project-jdk-name="moekb" project-jdk-type="Python SDK" />
 </project>

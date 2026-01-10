@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package meotask.agent;
+
+option java_multiple_files = true;
+option java_package = "com.meotask.grpc";
+option java_outer_classname = "AgentServiceProto";
+
+// Java 侧调用的 Agent 主模型服务
+service AgentService {
+  // 主动/被动对话入口
+  rpc Chat(ChatRequest) returns (ChatResponse);
+
+  // RAG检索接口 - 仅返回检索结果
+  rpc RagRetrieve(RagRetrieveRequest) returns (RagRetrieveResponse);
+
+  // RAG生成接口 - 检索并生成答案
+  rpc RagGenerate(RagGenerateRequest) returns (RagGenerateResponse);
+
+  // 心跳，用于后期由 Java 侧定期触发 Agent 进行主动对话
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+}
+
+message ChatRequest {
+  // 可选上下文中的用户标识
+  string user_id = 1;
+  // 本次对话输入内容
+  string message = 2;
+}
+
+message ChatResponse {
+  bool success = 1;
+  string response = 2;
+}
+
+message HeartbeatRequest {
+  // 心跳来源，例如 "backend"
+  string source = 1;
+  // 针对的用户（如果有）
+  string user_id = 2;
+}
+
+message HeartbeatResponse {
+  // 是否需要发起新一轮对话
+  bool should_start_dialog = 1;
+  // 如果需要发起，建议的开场提示/问题
+  string prompt = 2;
+}
+
+// RAG检索请求
+message RagRetrieveRequest {
+  string query = 1;
+  int32 user_id = 2;
+  int32 top_k = 3;
+}
+
+// RAG检索响应
+message RagRetrieveResponse {
+  bool success = 1;
+  string data = 2;
+  string error = 3;
+}
+
+// RAG生成请求
+message RagGenerateRequest {
+  string query = 1;
+  int32 user_id = 2;
+  int32 top_k = 3;
+}
+
+// RAG生成响应
+message RagGenerateResponse {
+  bool success = 1;
+  string data = 2;
+  string error = 3;
+}
+
+

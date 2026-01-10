@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package meotask.backend;
+
+option java_multiple_files = true;
+option java_package = "com.meotask.grpc";
+option java_outer_classname = "BackendKnowledgeProto";
+
+// 文章信息，与 ArticleDTO 基本对应
+message ArticleMessage {
+  int64 id = 1;
+  string title = 2;
+  string content = 3;
+  int64 task_id = 4;
+  int64 user_id = 5;
+  string created_at = 6;
+  string updated_at = 7;
+}
+
+// 任务信息，与 Task 实体基本对应
+message TaskMessage {
+  int64 id = 1;
+  string title = 2;
+  string description = 3;
+  string scheduled_time = 4;
+  string completed_time = 5;
+  string deadline = 6;
+  string status = 7;
+  int64 user_id = 8;
+  int64 goal_id = 9;
+  string parent_task_ids = 10;
+}
+
+// 目标信息，与 Goal 实体基本对应
+message GoalMessage {
+  int64 id = 1;
+  string title = 2;
+  string description = 3;
+  string start_date = 4;
+  string end_date = 5;
+  int64 user_id = 6;
+}
+
+// 文章模型配置：文章级别的分块与模型选择
+message ArticleModelConfigMessage {
+  int64 article_id = 1;
+  string segment_strategy = 2;
+  int32 fixed_token_size = 3;
+
+  int64 semantic_model_id = 4;
+  string semantic_model_type = 5;
+  string semantic_model_name = 6;
+  string semantic_model_endpoint = 7;
+  string semantic_model_api_key = 8;
+  int32 semantic_model_dimensions = 9;
+
+  int64 embedding_model_id = 10;
+  string embedding_model_type = 11;
+  string embedding_model_name = 12;
+  string embedding_model_endpoint = 13;
+  string embedding_model_api_key = 14;
+  int32 embedding_model_dimensions = 15;
+}
+
+// 分块信息，与 ChunkDTO 对应
+message ChunkMessage {
+  int64 id = 1;
+  int32 chunk_index = 2;
+  string content = 3;
+  string chunk_hash = 4;
+  int32 total_chunks = 5;
+  int64 article_id = 6;
+  string segment_status = 7;
+  string vector_status = 8;
+  string keywords = 9;
+  string created_at = 10;
+  string updated_at = 11;
+}
+
+// 通用 ID 请求
+message ArticleIdRequest {
+  int64 id = 1;
+}
+
+message TaskIdRequest {
+  int64 id = 1;
+}
+
+message GoalIdRequest {
+  int64 id = 1;
+}
+
+// Agent 回传分块
+message SaveSegmentsRequest {
+  int64 article_id = 1;
+  repeated ChunkMessage chunks = 2;
+}
+
+message SaveSegmentsResponse {
+  repeated ChunkMessage chunks = 1;
+}
+
+// 标记一批分块已完成向量化
+message MarkChunksVectorizedRequest {
+  repeated int64 chunk_ids = 1;
+}
+
+message MarkChunksVectorizedResponse {
+}
+
+// 更新与文章关联的上传文件的向量化状态
+message UpdateVectorizationStatusRequest {
+  int64 article_id = 1;
+  string status = 2;
+  string message = 3;
+}
+
+message UpdateVectorizationStatusResponse {
+}
+
+service BackendKnowledgeService {
+  // 获取某篇文章的模型配置（分块策略 + 语义分割/嵌入模型）
+  rpc GetArticleModelConfig(ArticleIdRequest) returns (ArticleModelConfigMessage);
+
+  // 获取文章详情
+  rpc GetArticle(ArticleIdRequest) returns (ArticleMessage);
+
+  // 获取任务详情
+  rpc GetTask(TaskIdRequest) returns (TaskMessage);
+
+  // 获取目标详情
+  rpc GetGoal(GoalIdRequest) returns (GoalMessage);
+
+  // Agent 回传分块
+  rpc SaveSegments(SaveSegmentsRequest) returns (SaveSegmentsResponse);
+
+  // 标记一批分块已完成向量化
+  rpc MarkChunksVectorized(MarkChunksVectorizedRequest) returns (MarkChunksVectorizedResponse);
+
+  // 更新上传文件的向量化状态（通过文章ID关联）
+  rpc UpdateVectorizationStatus(UpdateVectorizationStatusRequest) returns (UpdateVectorizationStatusResponse);
+}
+
+
